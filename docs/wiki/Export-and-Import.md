@@ -98,7 +98,7 @@ If the reader also implements `io.ReaderAt` and `Size() int64` (for example `*by
 
 ## Import progress
 
-A large archive takes a while: every file is written and synced. `ImportWithProgress` and `ImportFolderWithProgress` take a callback that reports how far extraction got:
+A large archive takes a while: every file is written and synced. On macOS the drive cache is flushed once at the end, not per file ([ADR 016](https://github.com/HardDie/fsentry/blob/master/docs/architecture/016-one-flush-for-many-files.md)). `ImportWithProgress` and `ImportFolderWithProgress` take a callback that reports how far extraction got:
 
 ```go
 id, err := db.ImportFolderWithProgress(bytes.NewReader(data), "", func(p fsentry.ImportProgress) {

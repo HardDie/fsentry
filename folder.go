@@ -234,6 +234,11 @@ func (db *DB) DuplicateFolder[T any](srcName, dstName string, path ...string) (F
 			_ = fs.RemoveFolder(dstDir)
 			return err
 		}
+		// One drive-cache flush makes every copied file durable (ADR 016).
+		if err := fs.Flush(filepath.Join(dstDir, infoFile)); err != nil {
+			_ = fs.RemoveFolder(dstDir)
+			return err
+		}
 		now := db.clock()
 		disk.ID = dstID
 		disk.Name = QuotedString(dstName)
@@ -311,7 +316,7 @@ func copyFile(src, dst string) error {
 			break
 		}
 	}
-	if err := fs.Sync(out); err != nil {
+	if err := fs.SyncData(out); err != nil {
 		_ = fs.Close(out)
 		return err
 	}

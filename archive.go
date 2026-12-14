@@ -588,6 +588,7 @@ func extractZip(dir string, entries []zipEntry, created *[]string, progress func
 		}
 		progress(p)
 	}
+	last := ""
 	for _, e := range entries {
 		dest := filepath.Join(dir, filepath.FromSlash(e.rel))
 		if !underRoot(dir, dest) {
@@ -608,6 +609,7 @@ func extractZip(dir string, entries []zipEntry, created *[]string, progress func
 			return err
 		}
 		*created = append(*created, dest)
+		last = dest
 		l.log.Debug(l.op+": file written", "entry", e.rel, "bytes", e.size(),
 			"duration_ms", time.Since(start).Milliseconds())
 		if progress != nil {
@@ -616,7 +618,11 @@ func extractZip(dir string, entries []zipEntry, created *[]string, progress func
 			progress(p)
 		}
 	}
-	return nil
+	if last == "" {
+		return nil
+	}
+	// One drive-cache flush makes every file above durable (ADR 016).
+	return fs.Flush(last)
 }
 
 // size is the uncompressed size the entry writes.
@@ -663,7 +669,7 @@ func extractZipFile(zf *zip.File, body []byte, dest string) error {
 			return ErrBadArchive
 		}
 	}
-	if err := fs.Sync(out); err != nil {
+	if err := fs.SyncData(out); err != nil {
 		_ = fs.Close(out)
 		return err
 	}

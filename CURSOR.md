@@ -127,7 +127,7 @@ Create/get/move take the **user name** (or an existing ID that already is a vali
 
 Skip other files. Old fsentry omitted binaries from `List`; this rewrite includes them (additive; DeckBuilder does not need the field). Skip the lock file (`.fsentry.lock`).
 
-**Writes.** Create uses `O_CREATE|O_EXCL` (exist → `ErrExist`). Update replaces an existing file (missing → `ErrNotExist`): JSON and binaries are written to `<file>.tmp` in the same folder, `Sync`ed, then `Rename`d over the file, so a crash never leaves a half file (ADR 013). Create folder: `Mkdir` the ID directory, then create `.info.json`; if the info file fails, remove the empty directory. `RemoveFolder` is recursive (`RemoveAll`). Duplicate folder is a deep copy, then rewrite the destination `.info.json` with the new name/id and fresh timestamps.
+**Writes.** Create uses `O_CREATE|O_EXCL` (exist → `ErrExist`). Update replaces an existing file (missing → `ErrNotExist`): JSON and binaries are written to `<file>.tmp` in the same folder, `Sync`ed, then `Rename`d over the file, so a crash never leaves a half file (ADR 013). Create folder: `Mkdir` the ID directory, then create `.info.json`; if the info file fails, remove the empty directory. `RemoveFolder` is recursive (`RemoveAll`). Duplicate folder is a deep copy, then rewrite the destination `.info.json` with the new name/id and fresh timestamps. Import and duplicate sync each new file with `SyncData`, then call `Flush` once, so a whole tree costs one drive-cache flush on macOS (ADR 016).
 
 **Lock file.** Production stores take an advisory lock on `<root>/.fsentry.lock` for the duration of each public operation: shared for reads, exclusive for writes (ADR 012) (`flock` / `LockFileEx`, not a busy-wait “write pid and hope”). On acquire, the locker writes an 8-byte unix-nano stamp (a writer also truncates and fsyncs; a reader does not). If a waiter cannot take the lock and the stamp (or mtime if the stamp is missing) is older than the lock timeout, it **steals**: unlink the file, open a new inode, lock that. Default timeout is **10 minutes** (`internal/lock.DefaultTimeout`); `WithLockTimeout` on `New`/`Init` changes it. A crash usually drops the OS lock immediately; steal covers a hung process or a filesystem that keeps the lock. `Init` creates the file. `Drop` unlocks, closes, then removes the root. Hidden; `List` ignores it. This is **on by default**. Unit tests, integration tests, and benchmarks pass `WithNoLockFile()` so they stay fast, isolated, and race-detector-friendly. The exception is tests whose job is locking: those omit the option (or use `WithLockFile()`) and prove two `*DB` handles on the same root cannot enter a write at the same time. Do not spawn extra processes unless a lock test cannot be done with two handles in one process.
 
@@ -486,6 +486,7 @@ Collapse by **object**, not by layer.
 | `Write` / `Read` | all bytes / until EOF into caller buf |
 | `WriteAt` / `ReadAt` / `Truncate` | offset I/O; short `ReadAt` is success |
 | `Close` / `Sync` | handle close / fsync |
+| `SyncData` / `Flush` | many-file write: plain fsync each, one `F_FULLFSYNC` at the end on macOS; elsewhere `Sync` each, `Flush` no-op (ADR 016) |
 | `CreateFolder` | `Mkdir` only (no parents) |
 | `CreateFolderAll` | `MkdirAll` (Init) |
 | `RenameFile` / `RenameFolder` | `os.Rename` (no copy) |

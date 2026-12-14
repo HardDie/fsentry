@@ -57,3 +57,4 @@ Copy [\_TEMPLATE.md](_TEMPLATE.md) when behavior lands.
 | UC-48 | Import one folder and its children | `fsentry` | Done | [fsentry/uc-48-import-folder.md](fsentry/uc-48-import-folder.md) |
 | UC-49 | Readers share the lock file | `internal/lock` | Done | [lock/uc-49-shared-read-lock.md](lock/uc-49-shared-read-lock.md) |
 | UC-50 | Follow import progress | `fsentry` | Done | [fsentry/uc-50-import-progress.md](fsentry/uc-50-import-progress.md) |
+| UC-51 | Sync many files with one flush | `internal/fs` | Done | [fs/uc-51-sync-many-files.md](fs/uc-51-sync-many-files.md) |
